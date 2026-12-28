@@ -227,7 +227,7 @@ func (s *ApiService) ListFiles(ctx context.Context, req oapi.ListFilesRequestObj
 		log.Error("failed to read directory", "err", err, "path", path)
 		return oapi.ListFiles500JSONResponse{InternalErrorJSONResponse: oapi.InternalErrorJSONResponse{Message: "failed to read directory"}}, nil
 	}
-	var list oapi.ListFiles
+	list := make(oapi.ListFiles, 0, len(entries))
 	for _, entry := range entries {
 		// Retrieve FileInfo for each entry. If this fails (e.g. broken symlink, permission
 		// error) we surface the failure to the client instead of silently ignoring it so

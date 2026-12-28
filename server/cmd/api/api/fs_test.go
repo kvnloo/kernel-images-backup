@@ -7,6 +7,8 @@ import (
 	"context"
 	"io"
 	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -953,5 +955,39 @@ func TestWriteFileIgnoresModeBitsOutsidePermissions(t *testing.T) {
 		if body.mode != 0o755 {
 			t.Fatalf("create=%v: mode when body was first read = %v, want -rwxr-xr-x with no special bits", create, body.mode)
 		}
+	}
+}
+
+// TestListFilesEmptyDir verifies that listing an empty directory returns an empty JSON array ([]), not null.
+func TestListFilesEmptyDir(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	svc := &ApiService{defaultRecorderID: "default"}
+	emptyDir := t.TempDir()
+
+	resp, err := svc.ListFiles(ctx, oapi.ListFilesRequestObject{
+		Params: oapi.ListFilesParams{Path: emptyDir},
+	})
+	if err != nil {
+		t.Fatalf("ListFiles error: %v", err)
+	}
+	lf200, ok := resp.(oapi.ListFiles200JSONResponse)
+	if !ok {
+		t.Fatalf("unexpected ListFiles resp type: %T", resp)
+	}
+	if lf200 == nil {
+		t.Fatalf("expected non-nil empty slice for empty directory, got nil")
+	}
+
+	rec := httptest.NewRecorder()
+	if err := lf200.VisitListFilesResponse(rec); err != nil {
+		t.Fatalf("VisitListFilesResponse error: %v", err)
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
+		t.Fatalf("expected JSON body [], got %q", got)
 	}
 }
